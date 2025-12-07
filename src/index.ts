@@ -1,4 +1,8 @@
 import express from "express"
+import aiRoute from "./routes/ai.route";
+import dotev from "dotenv"
+
+dotev.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000
@@ -9,6 +13,8 @@ app.get("/",(req,res)=>{
         message:"server is running success fully !"
     })
 })
+
+app.use("/ai",aiRoute)
 
 app.listen(PORT,()=>{
     console.log(`server is runnig on http://localhost:${PORT}`)
