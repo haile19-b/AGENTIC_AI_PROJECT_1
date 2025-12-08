@@ -1,75 +1,68 @@
-import { FunctionCallingConfigMode } from "@google/genai";
 import { genAI } from "../config/genAI";
 import { databaseSave, databaseSaveSchema } from "../lib/ToolsFor_AI";
 
 const MODEL_NAME = 'gemini-2.5-flash';
 
 async function processUserSaleStatement(userStatement: string) {
+    const config = {
+      tools: [{
+        functionDeclarations: [databaseSaveSchema]
+      }]
+    };
+
+    const contents: any[] = [
+    {
+      role: "user",
+      parts: [{ text: userStatement }],
+    },
+  ];
     
-    // Initial call: Tell the AI about the available tool
     let response = await genAI.models.generateContent({
         model: MODEL_NAME,
-        contents: userStatement,
-        config: {
-            tools: [databaseSaveSchema], // Pass the schema here
-            toolConfig:{
-                functionCallingConfig:{
-                    mode:FunctionCallingConfigMode.ANY
-                }
-            }
-        },
+        contents: contents,
+        config: config
     });
 
-    // Check if the AI decided to call a function
-    //return response
-    const functionCall = response.functionCalls?.[0];
+    const tool_call = response.functionCalls?.[0];
 
-    if(!functionCall){
-        return {message:"no function is called !"}
-    }
-    else{
-        return functionCall
-    }
-
-
-    if (functionCall) {
-        console.log("\nAI recognized data and requested function call:", functionCall.name);
+    if (tool_call) {
+        console.log("\nAI recognized data and requested function call:", tool_call.name);
         
-        // --- THIS IS WHERE THE FUNCTION EXECUTES ---
-        const { name, args } = functionCall;
+        const { name, args } = tool_call;
         
         if (name === 'databaseSave') {
-            // Execute the actual function with arguments provided by the AI
-            const item = args.item;
-            const price = args.price;
+            const item = args?.item;
+            const price = args?.price;
             if (!item || !price){
-                return "no item on no price is provided"
+                return "no item or no price is provided"
             }
-            const functionResult = databaseSave(item, price); 
-            console.log("Function executed, result:", functionResult);
+            const functionExecutionResult = databaseSave(item, price); 
+            console.log("Function executed, result:", functionExecutionResult);
 
-            // Send the function's result back to the AI for a final summary message
-            const finalResponse = await genAI.models.generateContent({
-                model: MODEL_NAME,
-                contents: [
-                    userStatement, // Original prompt
-                    { role: "model", parts: [{ functionCall: functionCall }] }, // AI's request
-                    { role: "function", parts: [{ functionResponse: { name, response: functionResult } }] }, // Your function's output
-                ],
-                // No tools needed for this final summary response
+            contents.push(response.candidates[0].content);
+
+            const functionResponsePart = {
+                functionResponse: { // Key must be 'functionResponse'
+                    name: name,
+                    response: { result: functionExecutionResult } 
+                }
+            };
+
+            contents.push({ role: 'user', parts: [functionResponsePart] });
+
+            const final_response = await genAI.models.generateContent({
+              model: MODEL_NAME, // Ensure you use the constant
+              contents: contents,
+              config: config // Pass the config again
             });
 
-            console.log("\nFinal user-facing AI text response:", finalResponse.text);
-            return finalResponse.text;
+            console.log("\nFinal user-facing AI text response:", final_response.text);
+            return final_response.text;
         }
     } else {
-        // If the AI didn't call a function (e.g., the prompt was "hello")
         console.log("\nAI did not identify a data-saving request. Response:", response.text);
         return response.text;
     }
 }
 
-// Example 1: The messy user prompt that the AI parses
 export default processUserSaleStatement
-// Example 2: Another prompt for another sale
-// processUserSaleStatement("I have a new transaction: item is a truck, price 45000 dollars.");
