@@ -1,6 +1,7 @@
 import { askAIText } from "../utils/aiCall"
-import { Request,Response } from "express"
+import { Request,response,Response } from "express"
 import { askAIForJson } from "../utils/askAiForJson"
+import processUserSaleStatement from "../utils/useToolWith_AI";
 
     const user_email = `
 Hi team, I found a couple of issues.
@@ -46,4 +47,26 @@ export const getAIJsonForm = async(req:Request,res:Response)=>{
     return res.status(200).json({
         response
     })
+}
+
+export const getAIResponseWithTools = async(req:Request,res:Response)=>{
+    const {prompt} = req.body;
+
+    if(!prompt){
+        return res.status(400).json({
+            success:false,
+            message:"no prompt provided !"
+        })
+    }
+
+    try {
+        const response = await processUserSaleStatement(prompt)
+        return res.status(200).json({
+            success:true,
+            response
+        })
+    } catch (error) {
+        return error
+    }
+
 }
