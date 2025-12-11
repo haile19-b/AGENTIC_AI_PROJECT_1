@@ -1,6 +1,7 @@
 import express from "express"
 import aiRoute from "./routes/ai.route";
 import dotev from "dotenv"
+import { ConnectDB } from "./config/db";
 
 dotev.config();
 
@@ -18,6 +19,7 @@ app.get("/",(req,res)=>{
 
 app.use("/ai",aiRoute)
 
-app.listen(PORT,()=>{
+app.listen(PORT,async()=>{
+    await ConnectDB()
     console.log(`server is runnig on http://localhost:${PORT}`)
 })
